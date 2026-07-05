@@ -1,0 +1,36 @@
+USE smartgym_dw;
+
+-- =============================================
+-- ELIMINAR TABLAS STAGING SI YA EXISTEN
+-- =============================================
+DROP TABLE IF EXISTS stg_clientes;
+DROP TABLE IF EXISTS stg_entrenadores;
+DROP TABLE IF EXISTS stg_reservas;
+
+-- =============================================
+-- CREAR TABLAS STAGING (SIN restricciones)
+-- =============================================
+
+CREATE TABLE stg_clientes (
+    id_cliente INT,
+    nombre VARCHAR(100),
+    edad INT,
+    correo VARCHAR(100)
+);
+
+CREATE TABLE stg_entrenadores (
+    id_entrenador INT,
+    nombre VARCHAR(100),
+    edad INT,
+    especialidad VARCHAR(50)
+);
+
+CREATE TABLE stg_reservas (
+    id_reserva INT,
+    id_cliente INT,
+    id_entrenador INT,
+    fecha DATE,
+    hora_inicio TIME,
+    hora_fin TIME,
+    comentario VARCHAR(255)
+);

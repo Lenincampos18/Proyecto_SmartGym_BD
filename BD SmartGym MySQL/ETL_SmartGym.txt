@@ -1,0 +1,68 @@
+-- =============================================
+-- ETL - SMARTGYM
+-- =============================================
+
+-- 1. Limpiar tablas staging
+DELETE FROM smartgym_dw.stg_clientes;
+DELETE FROM smartgym_dw.stg_entrenadores;
+DELETE FROM smartgym_dw.stg_reservas;
+
+-- 2. Cargar staging desde smartgym
+INSERT INTO smartgym_dw.stg_clientes (id_cliente, nombre, edad, correo)
+SELECT id_cliente, nombre, edad, correo FROM smartgym.clientes;
+
+INSERT INTO smartgym_dw.stg_entrenadores (id_entrenador, nombre, edad, especialidad)
+SELECT id_entrenador, nombre, edad, especialidad FROM smartgym.entrenadores;
+
+INSERT INTO smartgym_dw.stg_reservas (id_reserva, id_cliente, id_entrenador, fecha, hora_inicio, hora_fin, comentario)
+SELECT id_reserva, id_cliente, id_entrenador, fecha, hora_inicio, hora_fin, comentario FROM smartgym.reservas;
+
+-- 3. Cargar dimensiones
+INSERT INTO smartgym_dw.dim_cliente (id_cliente, nombre, edad, correo)
+SELECT id_cliente, nombre, edad, correo FROM smartgym_dw.stg_clientes;
+
+INSERT INTO smartgym_dw.dim_entrenador (id_entrenador, nombre, edad, especialidad)
+SELECT id_entrenador, nombre, edad, especialidad FROM smartgym_dw.stg_entrenadores;
+
+INSERT INTO smartgym_dw.dim_tiempo (id_tiempo, fecha, anio, mes, mes_nombre, trimestre, dia, dia_nombre, turno, hora_inicio, hora_fin, es_fin_semana)
+SELECT DISTINCT
+    CAST(DATE_FORMAT(r.fecha, '%Y%m%d') AS UNSIGNED) * 10 + 
+    CASE 
+        WHEN r.hora_inicio = '08:00:00' THEN 1
+        WHEN r.hora_inicio = '10:00:00' THEN 2
+        WHEN r.hora_inicio = '14:00:00' THEN 3
+        WHEN r.hora_inicio = '16:00:00' THEN 4
+    END AS id_tiempo,
+    r.fecha,
+    YEAR(r.fecha) AS anio,
+    MONTH(r.fecha) AS mes,
+    MONTHNAME(r.fecha) AS mes_nombre,
+    QUARTER(r.fecha) AS trimestre,
+    DAY(r.fecha) AS dia,
+    DAYNAME(r.fecha) AS dia_nombre,
+    CASE 
+        WHEN r.hora_inicio = '08:00:00' THEN 1
+        WHEN r.hora_inicio = '10:00:00' THEN 2
+        WHEN r.hora_inicio = '14:00:00' THEN 3
+        WHEN r.hora_inicio = '16:00:00' THEN 4
+    END AS turno,
+    r.hora_inicio,
+    r.hora_fin,
+    CASE WHEN DAYOFWEEK(r.fecha) IN (1,7) THEN TRUE ELSE FALSE END AS es_fin_semana
+FROM smartgym_dw.stg_reservas r;
+
+INSERT INTO smartgym_dw.hecho_reservas (id_cliente, id_entrenador, id_tiempo, duracion_horas, comentario)
+SELECT 
+    r.id_cliente,
+    r.id_entrenador,
+    CAST(DATE_FORMAT(r.fecha, '%Y%m%d') AS UNSIGNED) * 10 + 
+    CASE 
+        WHEN r.hora_inicio = '08:00:00' THEN 1
+        WHEN r.hora_inicio = '10:00:00' THEN 2
+        WHEN r.hora_inicio = '14:00:00' THEN 3
+        WHEN r.hora_inicio = '16:00:00' THEN 4
+    END AS id_tiempo,
+    TIMESTAMPDIFF(HOUR, r.hora_inicio, r.hora_fin) AS duracion_horas,
+    r.comentario
+FROM smartgym_dw.stg_reservas r;
+
